@@ -92,11 +92,13 @@ cartões, não só na de edição.
 
 ## Coluna "Dias por planear"
 
-Os cartões que ainda não têm data de início (fila de planeamento — Ligeiros em
-"Planeamento Interno Ligeiros" e todos os cartões de "Planeamento Interno") mostram a coluna
-"Criado em" (data de criação do cartão) e "Dias por planear" (quantos dias já passaram desde essa
-criação). Serve para perceber há quanto tempo um trabalho está à espera de ser planeado, já que
-ainda não tem uma data de início real associada.
+Os cartões que ainda não têm data de início (filas de planeamento — cada workshop tem a sua:
+Ligeiros em "Planeamento Interno Ligeiros", Pesados em "Planeamento Interno Camiões" e Máquinas em
+"Planeamento Interno Máquinas", todas mostradas em "A Decorrer Interno"; os mesmos cartões de
+Pesados/Máquinas também aparecem agrupados por etiqueta na página "Planeamento Interno") mostram a
+coluna "Criado em" (data de criação do cartão) e "Dias por planear" (quantos dias já passaram desde
+essa criação). Serve para perceber há quanto tempo um trabalho está à espera de ser planeado, já
+que ainda não tem uma data de início real associada.
 
 ## Página "Falta de Peças"
 

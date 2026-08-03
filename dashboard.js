@@ -15,15 +15,23 @@ const CACHE_TTL_MS = 3 * 60 * 1000; // 3 min: navegar entre páginas não repete
 const LIST_NAME = {
   decorrerExterno: 'Intervenções Externas DECORRER',
   metalomecanica: 'Metalomecanica',
-  planeamentoInterno: 'Planeamento Interno',
+  // Até 03/08/2026 era uma única lista "Planeamento Interno", usada pela página geral
+  // "Planeamento Interno" (agrupada por etiqueta). Nesse dia o João arquivou-a e criou uma
+  // lista de planeamento própria para cada workshop (mesma ideia que já existia só para os
+  // Ligeiros — ver WORKSHOPS abaixo) — a página geral passou a mostrar a união destas duas
+  // (a de Ligeiros continua de fora daqui porque já tem a sua própria sub-secção em Decorrer
+  // Interno, tal como antes).
+  planeamentoInterno: ['Planeamento Interno Camiões', 'Planeamento Interno Máquinas'],
   concluidos: 'Concluído',
 };
-// A Decorrer Interno: cada workshop tem a lista "a decorrer" e, para os Ligeiros, também
-// uma lista própria de trabalhos pendentes a aguardar planeamento.
+// A Decorrer Interno: cada workshop tem a lista "a decorrer" e uma lista própria de
+// trabalhos pendentes a aguardar planeamento (Ligeiros desde 09/07/2026; Pesados e Máquinas
+// desde 03/08/2026, quando o João arquivou a lista geral "Planeamento Interno" e criou uma
+// lista de planeamento por workshop, tal como já tinha feito para os Ligeiros).
 const WORKSHOPS = [
   { key: 'ligeiros', label: 'Ligeiros', decorrerList: '[Simão] Oficina Ligeiros', planeamentoList: 'Planeamento Interno Ligeiros' },
-  { key: 'pesados', label: 'Pesados', decorrerList: '[Simão] Oficina Camiões', planeamentoList: null },
-  { key: 'maquinas', label: 'Máquinas', decorrerList: '[Simão] Oficina Máquinas', planeamentoList: null },
+  { key: 'pesados', label: 'Pesados', decorrerList: '[Simão] Oficina Camiões', planeamentoList: 'Planeamento Interno Camiões' },
+  { key: 'maquinas', label: 'Máquinas', decorrerList: '[Simão] Oficina Máquinas', planeamentoList: 'Planeamento Interno Máquinas' },
 ];
 const PEDREIRAS = [
   { key: 'sta-eulalia', label: 'Sta. Eulália', list: 'S.E. Oficina Sta. Eulália' },
@@ -553,7 +561,7 @@ function processBoard(data, now) {
 
   const decorrerExterno = openCardsInName(LIST_NAME.decorrerExterno);
   const metalomecanica = openCardsInName(LIST_NAME.metalomecanica);
-  const planeamentoInterno = openCardsInName(LIST_NAME.planeamentoInterno);
+  const planeamentoInterno = LIST_NAME.planeamentoInterno.flatMap(openCardsInName);
 
   const workshops = WORKSHOPS.map(w => ({
     ...w,
