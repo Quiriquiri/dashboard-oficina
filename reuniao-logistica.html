@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Oficina — Reunião 08:30</title>
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap"><div id="app"></div></div>
+<script src="dashboard.js"></script>
+<script>
+// Reunião diária das 08:30: cartões com a etiqueta "Logistica" (em qualquer lista do
+// board — P.logisticaCards), "A Decorrer Externo" (P.decorrerExterno) e "Planeamento
+// Externo" (P.planeamentoExterno). Na secção "Logística", "Novo" significa que a etiqueta
+// foi aplicada desde a reunião anterior (o cartão pode estar há muito tempo noutra lista);
+// nas outras duas secções, "Novo" significa que o cartão entrou nessa lista desde então.
+let logisticaLastP = null, logisticaLastNow = null;
+
+function render(P, now) {
+  logisticaLastP = P; logisticaLastNow = now;
+  const tableOpts = (now, P) => ({ showChanges: true, now, boardLabels: P.boardLabels, boardMembers: P.boardMembers });
+
+  document.getElementById('content').innerHTML = `
+    <div class="kpi-row">
+      <div class="stat-tile"><div class="label">Logística</div><div class="value">${P.logisticaCards.length}</div></div>
+      <div class="stat-tile"><div class="label">Serviços Externos a decorrer</div><div class="value">${P.decorrerExterno.length}</div></div>
+      <div class="stat-tile"><div class="label">Planeamento Externo</div><div class="value">${P.planeamentoExterno.length}</div></div>
+    </div>
+    <section class="card">
+      <h2>Reunião 08:30 — Logística e Externos</h2>
+      <p class="desc">Para a reunião diária de logística: cartões com a etiqueta "Logistica" (em qualquer lista do quadro), os Serviços Externos a decorrer e o Planeamento Externo. A coluna "Novidades" destaca o que mudou desde a reunião anterior.</p>
+      ${meetingCutoffControl('reuniao-logistica', 8, 30, now)}
+
+      <div class="subgroup-title" style="margin-top:18px;">Logística (${P.logisticaCards.length})</div>
+      <p class="info-note" style="margin-top:0;">Cartões ativos com a etiqueta "Logistica", em qualquer lista do quadro (exceto "Concluído") · "Novo" aqui significa que a etiqueta foi aplicada desde a reunião anterior</p>
+      ${cardTable(P.logisticaCards, { ...tableOpts(now, P), sortByDue: true })}
+
+      <div class="subgroup-title" style="margin-top:20px;">Serviços Externos a decorrer (${P.decorrerExterno.length})</div>
+      <p class="info-note" style="margin-top:0;">Lista "Intervenções Externas DECORRER"</p>
+      ${cardTable(P.decorrerExterno, { ...tableOpts(now, P), sortByDue: true })}
+
+      <div class="subgroup-title" style="margin-top:20px;">Planeamento Externo (${P.planeamentoExterno.length})</div>
+      <p class="info-note" style="margin-top:0;">Lista "Planeamento Externo"</p>
+      ${cardTable(P.planeamentoExterno, { ...tableOpts(now, P), sortByDue: true })}
+    </section>
+  `;
+
+  const logisticaLabel = (P.boardLabels || []).find(l => l.name === LOGISTICA_LABEL);
+  const changeSections = [
+    { cards: P.logisticaCards, opts: { watchDue: true, watchLabelId: logisticaLabel ? logisticaLabel.id : null, watchLabelText: 'Novo em Logística' } },
+    { cards: P.decorrerExterno, opts: { checkListEntry: true, watchDue: true } },
+    { cards: P.planeamentoExterno, opts: { checkListEntry: true, watchDue: true } },
+  ];
+  wireMeetingChanges('reuniao-logistica', 8, 30, changeSections, now);
+  wireMeetingCutoffControl('reuniao-logistica', () => render(logisticaLastP, logisticaLastNow));
+}
+initPage('reuniao-logistica', render);
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Oficina — Reunião 17:00</title>
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap"><div id="app"></div></div>
+<script src="dashboard.js"></script>
+<script>
+// Reunião diária das 17:00 com o chefe de oficina: o que está a decorrer nas 4 oficinas
+// (P.workshops — ver WORKSHOPS em dashboard.js), com destaque para o que é novo desde a
+// reunião anterior, prazos alterados, novas avarias (etiqueta "Novas Avarias") e material
+// já entregue que permite continuar o serviço. "oficinaLastP/oficinaLastNow" guardam o
+// último render() para o botão "Aplicar"/"Repor automático" do seletor de corte poder
+// voltar a desenhar a página com o novo corte, sem precisar de ir buscar dados outra vez.
+let oficinaLastP = null, oficinaLastNow = null;
+
+function render(P, now) {
+  oficinaLastP = P; oficinaLastNow = now;
+  const totalDecorrer = P.workshops.reduce((s, w) => s + w.decorrer.length, 0);
+  const totalPlaneamento = P.workshops.reduce((s, w) => s + w.planeamento.length, 0);
+  const materialReady = P.workshops.flatMap(w => cardsWithMaterialReady(w.decorrer));
+
+  const sections = P.workshops.map(w => {
+    const tableOpts = { showChanges: true, now, boardLabels: P.boardLabels, boardMembers: P.boardMembers };
+    const planBlock = w.planeamentoList ? `
+      <div class="subgroup-title">Pendente de planeamento (${w.planeamento.length})</div>
+      <p class="info-note" style="margin-top:0;">Sem data de início (ainda por planear) — "Criado em" e "Dias por planear" mostram há quanto tempo o cartão está à espera</p>
+      ${cardTable(w.planeamento, { ...tableOpts, showCreated: true, showRunning: true, runningLabel: 'Dias por planear', sortByRunning: true })}
+      <div class="subgroup-title" style="margin-top:20px;">A decorrer (${w.decorrer.length})</div>
+      ${cardTable(w.decorrer, { ...tableOpts, showStart: true, showRunning: true, sortByRunning: true })}
+    ` : cardTable(w.decorrer, { ...tableOpts, showStart: true, showRunning: true, sortByRunning: true });
+    return `<div class="site-block" id="${w.key}">
+      <h3>${esc(w.label)} — ${w.decorrer.length} a decorrer${w.planeamentoList ? ` · ${w.planeamento.length} a aguardar planeamento` : ''}</h3>
+      ${planBlock}
+    </div>`;
+  }).join('');
+
+  const materialBlock = materialReady.length ? `
+    <div class="subgroup-title" style="margin-top:18px;">Material chegou — pode avançar (${materialReady.length})</div>
+    <p class="info-note" style="margin-top:0;">Cartões com pelo menos um pedido de material já "Entregue" no quadro Pedidos Peças — estado atual, não necessariamente desde a última reunião</p>
+    ${cardTable(materialReady, { showChanges: true, showStart: true, now, boardLabels: P.boardLabels, boardMembers: P.boardMembers })}
+  ` : '<p class="info-note" style="margin-top:18px;">Sem material entregue por levantar de momento.</p>';
+
+  document.getElementById('content').innerHTML = `
+    <div class="kpi-row">
+      <div class="stat-tile"><div class="label">A decorrer</div><div class="value">${totalDecorrer}</div></div>
+      <div class="stat-tile"><div class="label">A aguardar planeamento</div><div class="value">${totalPlaneamento}</div></div>
+      <div class="stat-tile"><div class="label">Material já entregue</div><div class="value">${materialReady.length}</div></div>
+    </div>
+    <section class="card">
+      <h2>Reunião 17:00 — A Decorrer em Oficina</h2>
+      <p class="desc">Para a reunião diária com o chefe de oficina: o que está a decorrer nas 4 oficinas [Simão], com a coluna "Novidades" a destacar o que mudou desde a reunião anterior (entradas novas, prazos alterados, novas avarias) e os serviços com material já entregue para poderem continuar.</p>
+      ${meetingCutoffControl('reuniao-oficina', 17, 0, now)}
+      ${materialBlock}
+      ${sections}
+    </section>
+  `;
+  if (location.hash) {
+    const el = document.querySelector(location.hash);
+    if (el) el.scrollIntoView();
+  }
+
+  const novasAvariasLabel = (P.boardLabels || []).find(l => l.name === NOVAS_AVARIAS_LABEL);
+  const changeOpts = {
+    checkListEntry: true, watchDue: true,
+    watchLabelId: novasAvariasLabel ? novasAvariasLabel.id : null, watchLabelText: 'Nova avaria',
+  };
+  const changeSections = P.workshops.flatMap(w => [
+    { cards: w.decorrer, opts: changeOpts },
+    { cards: w.planeamento, opts: changeOpts },
+  ]);
+  wireMeetingChanges('reuniao-oficina', 17, 0, changeSections, now);
+  wireMeetingCutoffControl('reuniao-oficina', () => render(oficinaLastP, oficinaLastNow));
+}
+initPage('reuniao-oficina', render);
+</script>
+</body>
+</html>

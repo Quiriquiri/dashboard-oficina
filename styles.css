@@ -240,3 +240,20 @@ th.day-head.today-col { color: var(--series-1); }
 .mechanic-slot-label { font-weight: 600; color: var(--text-secondary); min-width: 90px; }
 .mechanic-slot-value { flex: 1; }
 .task-bar-shared { font-size: 10px; cursor: help; }
+
+/* Reuniões diárias (Reunião 17:00 / Reunião 08:30) — seletor de corte + chips de
+   "Novidades" (ver wireMeetingChanges/meetingCutoffControl em dashboard.js). */
+.meeting-cutoff { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 4px;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); font-size: 12px; }
+.meeting-cutoff label { color: var(--text-secondary); font-weight: 600; }
+.meeting-cutoff input[type="datetime-local"] { font: inherit; padding: 4px 6px; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--surface-1); color: var(--text-primary); }
+.meeting-cutoff button { appearance: none; font: inherit; padding: 4px 10px; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+.meeting-cutoff button:hover { border-color: var(--series-1); color: var(--series-1); }
+.change-chip { display: inline-block; font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid transparent; white-space: nowrap; margin: 1px 3px 1px 0; }
+.change-chip.change-new { background: color-mix(in srgb, var(--good) 16%, transparent); border-color: color-mix(in srgb, var(--good) 55%, transparent); color: var(--good); }
+.change-chip.change-due { background: color-mix(in srgb, var(--warning) 18%, transparent); border-color: color-mix(in srgb, var(--warning) 55%, transparent); color: color-mix(in srgb, var(--warning) 70%, var(--text-primary)); }
+.change-chip.change-label { background: color-mix(in srgb, var(--critical) 14%, transparent); border-color: color-mix(in srgb, var(--critical) 50%, transparent); color: var(--critical); }
+td.changes-cell { white-space: nowrap; }

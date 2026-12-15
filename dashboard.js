@@ -23,15 +23,21 @@ const LIST_NAME = {
   // Interno, tal como antes).
   planeamentoInterno: ['Planeamento Interno Camiões', 'Planeamento Interno Máquinas'],
   concluidos: 'Concluído',
+  // Usada na Reunião 08:30 (Logística/Externos) — ver secção "Reuniões diárias" abaixo.
+  planeamentoExterno: 'Planeamento Externo',
 };
 // A Decorrer Interno: cada workshop tem a lista "a decorrer" e uma lista própria de
 // trabalhos pendentes a aguardar planeamento (Ligeiros desde 09/07/2026; Pesados e Máquinas
 // desde 03/08/2026, quando o João arquivou a lista geral "Planeamento Interno" e criou uma
 // lista de planeamento por workshop, tal como já tinha feito para os Ligeiros).
+// "Pequenos Equipamentos" (geradores, compactadores, etc.) foi adicionada a 15/12/2026,
+// a pedido do João, para entrar também na Reunião 17:00 — não tem lista de planeamento
+// própria (planeamentoList: null), tal como os Ligeiros não tinham antes de 09/07/2026.
 const WORKSHOPS = [
   { key: 'ligeiros', label: 'Ligeiros', decorrerList: '[Simão] Oficina Ligeiros', planeamentoList: 'Planeamento Interno Ligeiros' },
   { key: 'pesados', label: 'Pesados', decorrerList: '[Simão] Oficina Camiões', planeamentoList: 'Planeamento Interno Camiões' },
   { key: 'maquinas', label: 'Máquinas', decorrerList: '[Simão] Oficina Máquinas', planeamentoList: 'Planeamento Interno Máquinas' },
+  { key: 'pequenos-equip', label: 'Pequenos Equipamentos', decorrerList: '[Simão] Oficina Pequenos Equipamentos', planeamentoList: null },
 ];
 const PEDREIRAS = [
   { key: 'sta-eulalia', label: 'Sta. Eulália', list: 'S.E. Oficina Sta. Eulália' },
@@ -102,7 +108,7 @@ function equipNumFromDesc(desc) {
 const MECHANIC_FIELD_NAMES = ['Mecânico 1', 'Mecânico 2'];
 const GANTT_DAY_LABELS = ['2ªf', '3ªf', '4ªf', '5ªf', '6ªf', 'Sáb'];
 
-const CAT_BLUE = '#2a78d6', CAT_AQUA = '#1baf7a', CAT_YELLOW = '#eda100';
+const CAT_BLUE = '#2a78d6', CAT_AQUA = '#1baf7a', CAT_YELLOW = '#eda100', CAT_PURPLE = '#7a5cc0';
 const LABEL_COLOR_MAP = {
   lime: '#0ca30c', orange: '#eb6834', orange_dark: '#d95926',
   purple_dark: '#4a3aa7', red: '#d03b3b', yellow: '#eda100',
@@ -112,6 +118,20 @@ const LABEL_COLOR_MAP = {
 const MONTH_PT = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const NO_DATE_SORT = '9999-12-31';
 const FALTA_DE_PECAS_LABEL = 'Falta de Peças';
+
+// ---------------------------------------------------------------
+// Reuniões diárias (15/12/2026) — 2 páginas dedicadas, cada uma às voltas de um horário
+// fixo, para apoiar as 2 reuniões de equipa do João:
+//   - 17:00, com o chefe de oficina: o que está a decorrer nas 4 oficinas (ver WORKSHOPS),
+//     com destaque para o que é novo desde a reunião anterior, prazos alterados, novas
+//     avarias (etiqueta "Novas Avarias") e material já entregue.
+//   - 08:30: cartões com a etiqueta "Logistica" (em qualquer lista do board), "A Decorrer
+//     Externo" e "Planeamento Externo".
+// Ver a secção "Novidades desde a última reunião" mais abaixo para o mecanismo de deteção
+// de alterações (histórico de atividade do Trello).
+// ---------------------------------------------------------------
+const LOGISTICA_LABEL = 'Logistica';
+const NOVAS_AVARIAS_LABEL = 'Novas Avarias';
 
 const PAGES = [
   { key: 'index', file: 'index.html', label: 'Visão Geral' },
@@ -123,6 +143,8 @@ const PAGES = [
   { key: 'gantt-mecanicos', file: 'gantt-mecanicos.html', label: 'Gantt Mecânicos' },
   { key: 'falta-de-pecas', file: 'falta-de-pecas.html', label: 'Falta de Peças' },
   { key: 'pedidos-pecas', file: 'pedidos-pecas.html', label: 'Pedidos de Peças' },
+  { key: 'reuniao-oficina', file: 'reuniao-oficina.html', label: 'Reunião 17:00 — Oficina' },
+  { key: 'reuniao-logistica', file: 'reuniao-logistica.html', label: 'Reunião 08:30 — Logística' },
 ];
 
 // ---------------------------------------------------------------
@@ -151,6 +173,12 @@ function fmtDate(iso) {
   if (!dt) return '—';
   const p = n => String(n).padStart(2, '0');
   return `${p(dt.getUTCDate())}/${p(dt.getUTCMonth() + 1)}/${dt.getUTCFullYear()}`;
+}
+// Data+hora em hora LOCAL do browser (ao contrário de fmtDate, que mostra a data UTC do
+// Trello) — usada só no seletor de corte das reuniões, onde interessa a hora do relógio.
+function fmtDateTime(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 function daysUntil(iso, now) {
   const dt = parseDt(iso);
@@ -288,6 +316,24 @@ function materialRequestsLine(card) {
   if (!card.materialRequests || !card.materialRequests.length) return '';
   return `<div class="material-requests">${card.materialRequests.map(materialRequestChip).join('')}</div>`;
 }
+// Cartões com pelo menos um pedido de material já "Entregue" — usado na Reunião 17:00 para
+// destacar, de imediato, quais os serviços que já podem continuar ("chegadas de material").
+function cardsWithMaterialReady(cards) {
+  return cards.filter(c => (c.materialRequests || []).some(r => r.cls === 'status-done'));
+}
+// Célula "Novidades" (showChanges) — ver secção "Novidades desde a última reunião" mais
+// abaixo, onde `changesByCardId` é calculado (fetchCardChangeInfo) a partir do histórico
+// de atividade de cada cartão. Antes desse cálculo terminar (ou se não houver key/token),
+// mostra "A calcular…"; aqui só decide o HTML da célula, a partir do resultado já pronto.
+function changesCell(card, changesByCardId) {
+  const info = (changesByCardId || {})[card.trelloId];
+  if (!info) return `<td class="changes-cell" data-trello-id="${esc(card.trelloId)}" data-sort="0">A calcular…</td>`;
+  if (info.error || !info.flags.length) {
+    return `<td class="changes-cell" data-trello-id="${esc(card.trelloId)}" data-sort="0"><span class="chips-empty">—</span></td>`;
+  }
+  const chips = info.flags.map(f => `<span class="change-chip ${f.cls}">${esc(f.label)}</span>`).join('');
+  return `<td class="changes-cell" data-trello-id="${esc(card.trelloId)}" data-sort="${info.flags.length}">${chips}</td>`;
+}
 function runningDaysCell(card, now) {
   const { rd, real } = daysRunning(card, now);
   if (rd === null) return '<td data-sort="-1">—</td>';
@@ -297,8 +343,9 @@ function runningDaysCell(card, now) {
   const tag = real ? '' : '<span class="approx">*</span>';
   return `<td data-sort="${rd}"${cls}>${rd}d${tag}</td>`;
 }
-function tableHeader({ showStart, showCreated, showRunning, runningLabel, showLabelAge } = {}) {
+function tableHeader({ showStart, showCreated, showRunning, runningLabel, showLabelAge, showChanges } = {}) {
   let cols = [['Nº', 'num'], ['Cartão', 'text']];
+  if (showChanges) cols.push(['Novidades', 'num']);
   if (showCreated) cols.push(['Criado em', 'text']);
   if (showStart) cols.push(['Início', 'text']);
   if (showRunning) cols.push([runningLabel || 'Dias a decorrer', 'num']);
@@ -358,10 +405,11 @@ function cardRows(cards, opts) {
       return m ? m.fullName : null;
     }).filter(Boolean);
     const membersLine = memberNames.length ? `<div class="card-members">${esc(memberNames.join(', '))}</div>` : '';
+    const changesCol = opts.showChanges ? changesCell(c, opts.changesByCardId) : '';
     return `<tr>
       <td class="col-id" data-sort="${c.id}">#${c.id}</td>
       <td data-sort="${esc(c.name.toLowerCase())}"><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>${checklistBadge(c)}${editBtn}${membersLine}${materialRequestsLine(c)}</td>
-      ${createdCol}${startCol}${runningCol}${labelAgeCol}
+      ${changesCol}${createdCol}${startCol}${runningCol}${labelAgeCol}
       <td data-sort="${dueSort}" class="due-cell">${dueCellHtml}</td>
       <td data-sort="${esc(labelsText.toLowerCase())}" class="labels-cell">${labelsCellHtml}</td>
     </tr>`;
@@ -532,6 +580,7 @@ function processBoard(data, now) {
       const meta = PEDIDOS_STATUS_META[listName] || { label: listName || '(lista desconhecida)', cls: 'status-neutral' };
       const req = {
         equipNum: num, name: c.name, url: c.shortUrl, due: c.due, label: meta.label, cls: meta.cls, showDue: !!meta.showDue,
+        trelloId: c.id,
       };
       (pedidosByEquip[num] = pedidosByEquip[num] || []).push(req);
       pedidosList.push(req);
@@ -562,6 +611,8 @@ function processBoard(data, now) {
   const decorrerExterno = openCardsInName(LIST_NAME.decorrerExterno);
   const metalomecanica = openCardsInName(LIST_NAME.metalomecanica);
   const planeamentoInterno = LIST_NAME.planeamentoInterno.flatMap(openCardsInName);
+  // Reunião 08:30 — "planeamento externo" (ver PAGES / LOGISTICA_LABEL acima).
+  const planeamentoExterno = openCardsInName(LIST_NAME.planeamentoExterno);
 
   const workshops = WORKSHOPS.map(w => ({
     ...w,
@@ -606,6 +657,13 @@ function processBoard(data, now) {
       && (c.labels || []).some(l => l.name === FALTA_DE_PECAS_LABEL))
     .map(cardBrief);
 
+  // Reunião 08:30 — cartões com a etiqueta "Logistica", em QUALQUER lista do board (mesmo
+  // princípio de "Falta de Peças" acima), excluindo os já em "Concluído".
+  const logisticaCards = cards
+    .filter(c => !c.closed && !isDivider(c.name) && c.idList !== concluidosId
+      && (c.labels || []).some(l => l.name === LOGISTICA_LABEL))
+    .map(cardBrief);
+
   // resolution stats — over ALL cards on the board with both start & dateCompleted
   const durations = [];
   const monthly = {};
@@ -633,7 +691,7 @@ function processBoard(data, now) {
   // flat index of every card object we produced, keyed by Trello id — used by the
   // "editar cartão" modal to look up full details (desc, idList, idMembers, …) from just an id.
   const cardsById = {};
-  [decorrerExterno, metalomecanica, planeamentoInterno, faltaDePecas,
+  [decorrerExterno, metalomecanica, planeamentoInterno, faltaDePecas, planeamentoExterno, logisticaCards,
     ...workshops.flatMap(w => [w.decorrer, w.planeamento]),
     ...pedreiras.map(p => p.cards)]
     .flat()
@@ -655,7 +713,7 @@ function processBoard(data, now) {
   return {
     boardName: data.name,
     decorrerExterno, metalomecanica, planeamentoInterno, workshops, pedreiras, faltaDePecas, boardLabels,
-    boardMembers, allLists, cardsById, pedidosList,
+    boardMembers, allLists, cardsById, pedidosList, planeamentoExterno, logisticaCards,
     ganttCards, mechanics, mechanicFields,
     resolution: { count: durations.length, mean, median, p90, monthlyAvgLast14 },
     totals: {
@@ -1492,6 +1550,176 @@ async function wireLabelAgeing(P, now) {
   } catch (err) {
     console.error(err);
     if (statusEl) { statusEl.textContent = 'Não foi possível calcular há quanto tempo cada cartão tem a etiqueta (falha ao consultar o histórico do Trello).'; }
+  }
+}
+
+// ---------------------------------------------------------------
+// "Novidades desde a última reunião" — usado nas páginas Reunião 17:00 (Oficina) e
+// Reunião 08:30 (Logística/Externos/Planeamento Externo). Mesmo princípio do "Com esta
+// etiqueta há" acima (histórico de atividade por cartão, GET /1/cards/{id}/actions), mas
+// aqui o "desde quando" é um CORTE — por omissão, a hora da reunião anterior (17:00 ou
+// 08:30, todos os dias, calculado só a partir do relógio, sem guardar estado nenhum), que
+// o João pode ajustar manualmente em cada página (por exemplo, se saltar uma reunião).
+// Sinais detetados por cartão, a partir das ações mais recentes de cada tipo:
+//   - "Novo": entrou na lista atual desde o corte (createCard, ou updateCard que mude
+//     idList), ou foi criado depois do corte, se checkListEntry estiver ligado para esse
+//     grupo de cartões.
+//   - "Prazo alterado": o campo Prazo (due) mudou desde o corte, se watchDue estiver
+//     ligado.
+//   - etiqueta observada (ex.: "Novas Avarias", "Logistica") foi ADICIONADA desde o
+//     corte, se watchLabelId estiver definido para esse grupo.
+// Cada grupo de cartões (ex.: cada oficina, ou cada secção da Reunião 08:30) pode ligar
+// critérios diferentes — ver `opts` em cada chamada de wireMeetingChanges() nas páginas.
+// Não tenta detetar "chegada de material" via histórico (precisaria de mais um pedido por
+// cartão ao quadro Pedidos Peças) — em vez disso a Reunião 17:00 destaca, a partir dos
+// dados já carregados, os cartões com material atualmente "Entregue".
+// ---------------------------------------------------------------
+function lastMeetingBefore(hour, minute, now) {
+  const d = new Date(now);
+  d.setHours(hour, minute, 0, 0);
+  if (d.getTime() > now.getTime()) d.setDate(d.getDate() - 1);
+  return d;
+}
+function toDatetimeLocalValue(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function meetingChangesCacheKey(pageKey, sinceIso) { return `trello_meeting_changes_v1_${pageKey}_${sinceIso}`; }
+function readMeetingChangesCache(pageKey, sinceIso) {
+  try {
+    const raw = sessionStorage.getItem(meetingChangesCacheKey(pageKey, sinceIso));
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (Date.now() - obj.ts > CACHE_TTL_MS) return null;
+    return obj.data;
+  } catch (e) { return null; }
+}
+function writeMeetingChangesCache(pageKey, sinceIso, data) {
+  try { sessionStorage.setItem(meetingChangesCacheKey(pageKey, sinceIso), JSON.stringify({ ts: Date.now(), data })); }
+  catch (e) { /* ignore */ }
+}
+function deriveChangeFlags(card, actions, sinceDate, opts) {
+  opts = opts || {};
+  const flags = [];
+  const since = sinceDate.getTime();
+  if (opts.checkListEntry) {
+    const enterAction = actions.find(a => a.type === 'createCard'
+      || (a.type === 'updateCard' && a.data && a.data.old && Object.prototype.hasOwnProperty.call(a.data.old, 'idList')));
+    const enteredAt = enterAction ? enterAction.date : card.created;
+    if (enteredAt && new Date(enteredAt).getTime() >= since) flags.push({ cls: 'change-new', label: 'Novo' });
+  }
+  if (opts.watchLabelId) {
+    const labelAction = actions.find(a => (a.type === 'addLabelToCard' || a.type === 'removeLabelToCard')
+      && a.data && a.data.label && a.data.label.id === opts.watchLabelId);
+    if (labelAction && labelAction.type === 'addLabelToCard' && new Date(labelAction.date).getTime() >= since) {
+      flags.push({ cls: 'change-label', label: opts.watchLabelText || 'Etiqueta nova' });
+    }
+  }
+  if (opts.watchDue) {
+    const dueAction = actions.find(a => a.type === 'updateCard' && a.data && a.data.old && Object.prototype.hasOwnProperty.call(a.data.old, 'due'));
+    if (dueAction && new Date(dueAction.date).getTime() >= since) flags.push({ cls: 'change-due', label: 'Prazo alterado' });
+  }
+  return flags;
+}
+// `items`: [{ card, opts }] — um pedido de histórico por cartão (concorrência limitada,
+// tal como fetchLabelAgeing), cada um usando os seus próprios critérios (opts).
+async function fetchCardChangeInfo(items, sinceDate, key, token) {
+  const results = {};
+  const CONCURRENCY = 4;
+  let idx = 0;
+  async function worker() {
+    while (idx < items.length) {
+      const { card, opts } = items[idx++];
+      try {
+        const params = new URLSearchParams({ key, token, filter: 'createCard,updateCard,addLabelToCard,removeLabelToCard', limit: '50' });
+        const resp = await fetch(`https://api.trello.com/1/cards/${card.trelloId}/actions?${params.toString()}`);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const actions = await resp.json();
+        results[card.trelloId] = { flags: deriveChangeFlags(card, actions, sinceDate, opts), error: false };
+      } catch (err) {
+        console.error('falha ao ir buscar novidades do cartão', card.trelloId, err);
+        results[card.trelloId] = { flags: [], error: true };
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
+  return results;
+}
+function applyMeetingChanges(cells, changesByCardId) {
+  cells.forEach(td => {
+    const info = changesByCardId[td.dataset.trelloId];
+    if (!info) return;
+    if (info.error || !info.flags.length) { td.innerHTML = '<span class="chips-empty">—</span>'; td.dataset.sort = 0; return; }
+    td.innerHTML = info.flags.map(f => `<span class="change-chip ${f.cls}">${esc(f.label)}</span>`).join('');
+    td.dataset.sort = info.flags.length;
+  });
+}
+// Corte manual escolhido pelo João em cada página de reunião, se o tiver mudado — sobrevive
+// a re-renders (tal como ganttWeeksToShow/ganttAnchorMonday), mas não a um refresh da
+// página (volta então ao cálculo automático pela hora).
+const meetingCutoffOverride = {};
+// HTML do seletor de corte (input datetime-local + botões) — cada página de reunião inclui
+// isto no seu render(), com um id único (#changesStatus) para a mensagem de estado.
+function meetingCutoffControl(pageKey, hour, minute, now) {
+  const defaultCutoff = lastMeetingBefore(hour, minute, now);
+  const current = meetingCutoffOverride[pageKey] || defaultCutoff;
+  const overridden = !!meetingCutoffOverride[pageKey];
+  return `<div class="meeting-cutoff">
+    <label for="meetingCutoffInput-${pageKey}">A mostrar novidades desde</label>
+    <input type="datetime-local" id="meetingCutoffInput-${pageKey}" value="${toDatetimeLocalValue(current)}">
+    <button type="button" class="secondary" id="meetingCutoffApply-${pageKey}">Aplicar</button>
+    ${overridden ? `<button type="button" class="secondary" id="meetingCutoffReset-${pageKey}">Repor automático (${esc(fmtDateTime(defaultCutoff))})</button>` : ''}
+  </div>
+  <p class="info-note" id="changesStatus" style="margin-top:4px;">A calcular novidades desde ${esc(fmtDateTime(current))}…</p>`;
+}
+// Liga os botões do seletor de corte — `rerender` é chamado para redesenhar a página depois
+// de o corte mudar (a própria página volta a chamar wireMeetingChanges ao re-renderizar).
+function wireMeetingCutoffControl(pageKey, rerender) {
+  const input = document.getElementById(`meetingCutoffInput-${pageKey}`);
+  const applyBtn = document.getElementById(`meetingCutoffApply-${pageKey}`);
+  const resetBtn = document.getElementById(`meetingCutoffReset-${pageKey}`);
+  if (applyBtn) applyBtn.addEventListener('click', () => {
+    if (!input || !input.value) return;
+    const d = new Date(input.value);
+    if (isNaN(d.getTime())) return;
+    meetingCutoffOverride[pageKey] = d;
+    rerender();
+  });
+  if (resetBtn) resetBtn.addEventListener('click', () => {
+    delete meetingCutoffOverride[pageKey];
+    rerender();
+  });
+}
+// Chamado pela própria página de reunião depois de render(). `sections`: array de
+// { cards, opts } — ver deriveChangeFlags para as chaves possíveis de opts.
+async function wireMeetingChanges(pageKey, hour, minute, sections, now) {
+  const cells = document.querySelectorAll('td.changes-cell');
+  const statusEl = document.getElementById('changesStatus');
+  if (!cells.length) { if (statusEl) statusEl.remove(); return; }
+  const { key, token } = getCreds();
+  if (!key || !token) {
+    if (statusEl) statusEl.textContent = 'Sem key/token configurados — não é possível calcular as novidades desde a última reunião.';
+    return;
+  }
+  const sinceDate = meetingCutoffOverride[pageKey] || lastMeetingBefore(hour, minute, now);
+  const sinceIso = sinceDate.toISOString();
+  const items = sections.flatMap(sec => sec.cards.map(card => ({ card, opts: sec.opts })));
+  if (!items.length) { if (statusEl) statusEl.remove(); return; }
+
+  const cached = readMeetingChangesCache(pageKey, sinceIso);
+  if (cached) {
+    applyMeetingChanges(cells, cached);
+    if (statusEl) statusEl.remove();
+    return;
+  }
+  try {
+    const results = await fetchCardChangeInfo(items, sinceDate, key, token);
+    writeMeetingChangesCache(pageKey, sinceIso, results);
+    applyMeetingChanges(document.querySelectorAll('td.changes-cell'), results);
+    if (statusEl) statusEl.remove();
+  } catch (err) {
+    console.error(err);
+    if (statusEl) statusEl.textContent = 'Não foi possível calcular as novidades (falha ao consultar o histórico do Trello).';
   }
 }
 

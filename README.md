@@ -1,14 +1,16 @@
 # Dashboard Oficina — Trello (site multi-página)
 
-Site estático com 9 páginas que se ligam diretamente à API do Trello a partir do browser de quem
+Site estático com 11 páginas que se ligam diretamente à API do Trello a partir do browser de quem
 o abre. Nenhum dado do Trello fica guardado no código — cada pessoa que abre o site introduz a
 própria API key + token (ficam só no `localStorage` do respetivo browser, partilhados entre todas
 as páginas do mesmo site).
 
 Páginas: Visão Geral (`index.html`), A Decorrer Externo, A Decorrer Interno (Ligeiros / Pesados /
-Máquinas, com sub-secção de "pendente de planeamento" para os Ligeiros), Pedreiras, Metalomecânica,
-Planeamento Interno, Gantt Mecânicos, Falta de Peças, Pedidos de Peças. Os gráficos da Visão Geral
-têm barras clicáveis que levam diretamente à secção correspondente na página de detalhe.
+Máquinas / Pequenos Equipamentos, com sub-secção de "pendente de planeamento" onde existir lista
+própria), Pedreiras, Metalomecânica, Planeamento Interno, Gantt Mecânicos, Falta de Peças, Pedidos
+de Peças, Reunião 17:00 — Oficina, Reunião 08:30 — Logística (estas 2 últimas descritas em detalhe
+mais abaixo). Os gráficos da Visão Geral têm barras clicáveis que levam diretamente à secção
+correspondente na página de detalhe.
 
 ## Publicar no GitHub Pages (sem usar a linha de comandos)
 
@@ -17,8 +19,8 @@ têm barras clicáveis que levam diretamente à secção correspondente na pági
 2. Dentro do repositório, clica em **Add file → Upload files** e arrasta TODOS os ficheiros deste
    pacote (`index.html`, `decorrer-externo.html`, `decorrer-interno.html`, `pedreiras.html`,
    `metalomecanica.html`, `planeamento-interno.html`, `gantt-mecanicos.html`, `falta-de-pecas.html`,
-   `pedidos-pecas.html`, `dashboard.js`, `styles.css`, `favicon.ico`) — têm de ficar todos na raiz
-   do repositório, uns ao lado dos outros.
+   `pedidos-pecas.html`, `reuniao-oficina.html`, `reuniao-logistica.html`, `dashboard.js`,
+   `styles.css`, `favicon.ico`) — têm de ficar todos na raiz do repositório, uns ao lado dos outros.
 3. Faz **Commit changes**.
 4. Vai a **Settings → Pages**. Em "Build and deployment", escolhe **Deploy from a branch**,
    branch `main`, pasta `/ (root)`. Grava.
@@ -217,8 +219,8 @@ resto do dashboard em "Dias a decorrer".
 ## Favicon (ícone do site na aba do browser)
 
 O ficheiro `favicon.ico` (na raiz do pacote, ao lado dos `.html`) é o ícone que aparece na aba do
-browser e nos separadores/marcadores — pedido pelo João a 13/07/2026. Já vem ligado nas 8 páginas
-(`<link rel="icon" href="favicon.ico">` no `<head>` de cada uma), por isso só é preciso subir o
+browser e nos separadores/marcadores — pedido pelo João a 13/07/2026. Já vem ligado em todas as
+páginas (`<link rel="icon" href="favicon.ico">` no `<head>` de cada uma), por isso só é preciso subir o
 ficheiro `favicon.ico` para a raiz do repositório junto com os outros — nenhuma outra alteração é
 necessária. Se um dia quiseres trocar por outro ícone, basta substituir este ficheiro pelo novo
 (mantendo o mesmo nome `favicon.ico`) e voltar a fazer upload — não é preciso mexer no HTML.
@@ -229,6 +231,55 @@ Estas duas páginas começam ordenadas do cartão mais antigo para o mais recent
 decorrer (ou a aguardar planeamento) há mais tempo aparece primeiro, para ser fácil ver o que está
 parado há mais tempo sem teres de clicar em nada. Como sempre, clicar num cabeçalho de coluna
 reordena a tabela por essa coluna.
+
+## Oficina "Pequenos Equipamentos" (15/12/2026)
+
+A Decorrer Interno passou a ter uma 4ª oficina, "Pequenos Equipamentos" (geradores,
+compactadores, etc.), ligada à lista `[Simão] Oficina Pequenos Equipamentos`. Tal como os
+Ligeiros antes de 09/07/2026, não tem lista de planeamento própria — só mostra "A decorrer".
+Esta oficina conta também para o Gantt Mecânicos e para a Reunião 17:00 (ver abaixo).
+
+## Reuniões diárias — Reunião 17:00 (Oficina) e Reunião 08:30 (Logística) (15/12/2026)
+
+Duas páginas novas, pedidas pelo João para apoiar as 2 reuniões diárias de equipa:
+
+- **Reunião 17:00 — Oficina** (`reuniao-oficina.html`): para a reunião com o chefe de oficina.
+  Mostra as 4 oficinas (Ligeiros, Pesados, Máquinas, Pequenos Equipamentos), cada uma com "A
+  decorrer" e "Pendente de planeamento" (onde existir), e destaca no topo os cartões com pelo
+  menos um pedido de material já "Entregue" no quadro Pedidos Peças ("Material chegou — pode
+  avançar"), para se ver logo o que já pode continuar.
+- **Reunião 08:30 — Logística** (`reuniao-logistica.html`): cartões com a etiqueta "Logistica"
+  (em qualquer lista do board, exceto "Concluído"), a lista "Intervenções Externas DECORRER"
+  ("Serviços Externos a decorrer") e a lista "Planeamento Externo". As 3 novas listas por
+  fornecedor (`[Simão] Serviços Externos - CPSA/Betão/ECO Impact`) ficam de fora desta página
+  por pedido do João — só "Intervenções Externas DECORRER" conta como "a decorrer" aqui.
+
+Ambas têm uma coluna **"Novidades"**, que mostra o que mudou desde a reunião anterior, com base
+no histórico de atividade de cada cartão no Trello (o mesmo princípio já usado em "Com esta
+etiqueta há", na página Falta de Peças — um pedido por cartão, com limite de 4 pedidos em
+simultâneo para não sobrecarregar a API):
+
+- **"Novo"** — o cartão entrou na lista atual desde o corte (ou foi criado depois do corte).
+  Na secção "Logística" da Reunião 08:30, o significado é diferente: aqui **"Novo em
+  Logística"** quer dizer que a etiqueta "Logistica" foi aplicada desde o corte — o cartão em
+  si pode já lá estar há muito tempo, só passou a ser relevante para esta reunião agora.
+- **"Prazo alterado"** — o campo Prazo mudou desde o corte.
+- **"Nova avaria"** — só na Reunião 17:00 — a etiqueta "Novas Avarias" foi aplicada desde o
+  corte.
+
+O "corte" (desde quando contam as novidades) é, por omissão, a hora da reunião anterior,
+calculada automaticamente a partir do relógio (17:00 ou 08:30 do dia anterior, se ainda não
+passou hoje) — não é preciso guardar nada manualmente dia a dia. Se saltares uma reunião, ou
+quiseres ver novidades desde outro momento, o campo "A mostrar novidades desde" no topo de cada
+página permite escolher outra data/hora à mão (botão "Aplicar"); um botão "Repor automático"
+aparece para voltar ao cálculo normal.
+
+Nota importante: "chegada de material" na Reunião 17:00 mostra o **estado atual** (cartões com
+material já entregue agora), não necessariamente "desde a última reunião" — fazer essa deteção
+"desde quando" exigiria mais um pedido por cartão ao histórico do quadro Pedidos Peças, que não
+foi implementado nesta primeira versão. Se vieres a sentir falta disso (por exemplo, muitos
+cartões acumulados com material entregue há semanas, difícil de distinguir do que chegou hoje),
+diz-me e acrescento essa deteção também.
 
 ## Nota de privacidade
 

@@ -15,7 +15,7 @@ function render(P, now) {
   const totalDecorrer = P.workshops.reduce((s, w) => s + w.decorrer.length, 0);
   const totalPlaneamento = P.workshops.reduce((s, w) => s + w.planeamento.length, 0);
   const workshopData = P.workshops.map(w => [w.label, w.decorrer.length]);
-  const workshopColors = [CAT_BLUE, CAT_AQUA, CAT_YELLOW];
+  const workshopColors = [CAT_BLUE, CAT_AQUA, CAT_YELLOW, CAT_PURPLE];
 
   const sections = P.workshops.map(w => {
     const planBlock = w.planeamentoList ? `
