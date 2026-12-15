@@ -488,6 +488,11 @@ function wirePedidosSearch(root) {
 function processBoard(data, now) {
   const idByName = {};
   (data.lists || []).forEach(l => { idByName[l.name] = l.id; });
+  // Sentido inverso (id → nome) — usado para agrupar cartões pela lista onde estão, quando um
+  // conjunto de cartões vem de VÁRIAS listas ao mesmo tempo (ex.: "Logistica" na Reunião 08:30,
+  // ver mais abaixo), em vez de uma única lista nomeada como o resto do ficheiro.
+  const listNameById = {};
+  (data.lists || []).forEach(l => { listNameById[l.id] = l.name; });
   const cards = data.cards || [];
 
   // Checklists — pedidas à parte (data.checklists, ver fetchAndRender) porque o Trello não as
@@ -597,7 +602,8 @@ function processBoard(data, now) {
     const materialRequests = equipNum ? (pedidosByEquip[equipNum] || []) : [];
     return {
       id: c.idShort, trelloId: c.id, name: c.name, desc: c.desc || '', due: c.due, dueComplete: c.dueComplete,
-      start: c.start, created: createdFromId(c.id).toISOString(), idList: c.idList, idMembers: c.idMembers || [],
+      start: c.start, created: createdFromId(c.id).toISOString(), idList: c.idList,
+      listName: listNameById[c.idList] || '(lista desconhecida)', idMembers: c.idMembers || [],
       url: c.shortUrl, labels, labelIds, supplier: supplierOf(c.name), checklists, checklistTotal, checklistDone,
       equipNum, materialRequests,
     };
@@ -663,6 +669,16 @@ function processBoard(data, now) {
     .filter(c => !c.closed && !isDivider(c.name) && c.idList !== concluidosId
       && (c.labels || []).some(l => l.name === LOGISTICA_LABEL))
     .map(cardBrief);
+  // Pedido pelo João a 15/12/2026: na Reunião 08:30, a secção "Logística" deve separar os
+  // cartões pela lista onde estão (em vez de uma tabela única com tudo misturado) — a
+  // etiqueta "Logistica" calha em cartões espalhados por muitas listas diferentes do board
+  // (Metalomecânica, Planeamento Externo, cada workshop, etc.), por isso agrupar por lista
+  // ajuda a perceber de onde vem cada um. Ordenado pela lista com mais cartões primeiro.
+  const logisticaByListMap = {};
+  logisticaCards.forEach(c => { (logisticaByListMap[c.listName] = logisticaByListMap[c.listName] || []).push(c); });
+  const logisticaByList = Object.keys(logisticaByListMap)
+    .sort((a, b) => logisticaByListMap[b].length - logisticaByListMap[a].length || a.localeCompare(b))
+    .map(listName => ({ listName, cards: logisticaByListMap[listName] }));
 
   // resolution stats — over ALL cards on the board with both start & dateCompleted
   const durations = [];
@@ -713,7 +729,7 @@ function processBoard(data, now) {
   return {
     boardName: data.name,
     decorrerExterno, metalomecanica, planeamentoInterno, workshops, pedreiras, faltaDePecas, boardLabels,
-    boardMembers, allLists, cardsById, pedidosList, planeamentoExterno, logisticaCards,
+    boardMembers, allLists, cardsById, pedidosList, planeamentoExterno, logisticaCards, logisticaByList,
     ganttCards, mechanics, mechanicFields,
     resolution: { count: durations.length, mean, median, p90, monthlyAvgLast14 },
     totals: {

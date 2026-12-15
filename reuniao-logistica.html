@@ -12,15 +12,23 @@
 <script src="dashboard.js"></script>
 <script>
 // Reunião diária das 08:30: cartões com a etiqueta "Logistica" (em qualquer lista do
-// board — P.logisticaCards), "A Decorrer Externo" (P.decorrerExterno) e "Planeamento
-// Externo" (P.planeamentoExterno). Na secção "Logística", "Novo" significa que a etiqueta
-// foi aplicada desde a reunião anterior (o cartão pode estar há muito tempo noutra lista);
-// nas outras duas secções, "Novo" significa que o cartão entrou nessa lista desde então.
+// board — P.logisticaCards/P.logisticaByList), "A Decorrer Externo" (P.decorrerExterno) e
+// "Planeamento Externo" (P.planeamentoExterno). Na secção "Logística", "Novo" significa que
+// a etiqueta foi aplicada desde a reunião anterior (o cartão pode estar há muito tempo
+// noutra lista); nas outras duas secções, "Novo" significa que o cartão entrou nessa lista
+// desde então. Pedido pelo João a 15/12/2026: a secção "Logística" separa os cartões por
+// lista (P.logisticaByList, calculado em processBoard — os mesmos cartões de
+// P.logisticaCards, só agrupados), em vez de uma tabela única com tudo misturado.
 let logisticaLastP = null, logisticaLastNow = null;
 
 function render(P, now) {
   logisticaLastP = P; logisticaLastNow = now;
   const tableOpts = (now, P) => ({ showChanges: true, now, boardLabels: P.boardLabels, boardMembers: P.boardMembers });
+
+  const logisticaGroups = P.logisticaByList.map(g => `
+    <div class="subgroup-title">${esc(g.listName)} (${g.cards.length})</div>
+    ${cardTable(g.cards, { ...tableOpts(now, P), sortByDue: true })}
+  `).join('');
 
   document.getElementById('content').innerHTML = `
     <div class="kpi-row">
@@ -33,17 +41,23 @@ function render(P, now) {
       <p class="desc">Para a reunião diária de logística: cartões com a etiqueta "Logistica" (em qualquer lista do quadro), os Serviços Externos a decorrer e o Planeamento Externo. A coluna "Novidades" destaca o que mudou desde a reunião anterior.</p>
       ${meetingCutoffControl('reuniao-logistica', 8, 30, now)}
 
-      <div class="subgroup-title" style="margin-top:18px;">Logística (${P.logisticaCards.length})</div>
-      <p class="info-note" style="margin-top:0;">Cartões ativos com a etiqueta "Logistica", em qualquer lista do quadro (exceto "Concluído") · "Novo" aqui significa que a etiqueta foi aplicada desde a reunião anterior</p>
-      ${cardTable(P.logisticaCards, { ...tableOpts(now, P), sortByDue: true })}
+      <div class="site-block" id="logistica">
+        <h3>Logística — ${P.logisticaCards.length} cartões</h3>
+        <p class="info-note" style="margin-top:0;">Cartões ativos com a etiqueta "Logistica", separados pela lista onde estão atualmente (exceto "Concluído") · "Novo" aqui significa que a etiqueta foi aplicada desde a reunião anterior</p>
+        ${logisticaGroups || '<p class="info-note">Sem cartões com esta etiqueta de momento.</p>'}
+      </div>
 
-      <div class="subgroup-title" style="margin-top:20px;">Serviços Externos a decorrer (${P.decorrerExterno.length})</div>
-      <p class="info-note" style="margin-top:0;">Lista "Intervenções Externas DECORRER"</p>
-      ${cardTable(P.decorrerExterno, { ...tableOpts(now, P), sortByDue: true })}
+      <div class="site-block" id="externo">
+        <h3>Serviços Externos a decorrer — ${P.decorrerExterno.length}</h3>
+        <p class="info-note" style="margin-top:0;">Lista "Intervenções Externas DECORRER"</p>
+        ${cardTable(P.decorrerExterno, { ...tableOpts(now, P), sortByDue: true })}
+      </div>
 
-      <div class="subgroup-title" style="margin-top:20px;">Planeamento Externo (${P.planeamentoExterno.length})</div>
-      <p class="info-note" style="margin-top:0;">Lista "Planeamento Externo"</p>
-      ${cardTable(P.planeamentoExterno, { ...tableOpts(now, P), sortByDue: true })}
+      <div class="site-block" id="planeamento-externo">
+        <h3>Planeamento Externo — ${P.planeamentoExterno.length}</h3>
+        <p class="info-note" style="margin-top:0;">Lista "Planeamento Externo"</p>
+        ${cardTable(P.planeamentoExterno, { ...tableOpts(now, P), sortByDue: true })}
+      </div>
     </section>
   `;
 

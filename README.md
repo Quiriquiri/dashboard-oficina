@@ -252,7 +252,10 @@ Duas páginas novas, pedidas pelo João para apoiar as 2 reuniões diárias de e
   (em qualquer lista do board, exceto "Concluído"), a lista "Intervenções Externas DECORRER"
   ("Serviços Externos a decorrer") e a lista "Planeamento Externo". As 3 novas listas por
   fornecedor (`[Simão] Serviços Externos - CPSA/Betão/ECO Impact`) ficam de fora desta página
-  por pedido do João — só "Intervenções Externas DECORRER" conta como "a decorrer" aqui.
+  por pedido do João — só "Intervenções Externas DECORRER" conta como "a decorrer" aqui. A
+  secção "Logística" separa os cartões pela lista onde estão atualmente (ex.: "Metalomecanica",
+  "Planeamento Externo", cada workshop, etc.) em vez de uma tabela única com tudo misturado,
+  já que a etiqueta "Logistica" pode calhar em cartões de qualquer lista do board.
 
 Ambas têm uma coluna **"Novidades"**, que mostra o que mudou desde a reunião anterior, com base
 no histórico de atividade de cada cartão no Trello (o mesmo princípio já usado em "Com esta
